@@ -24,7 +24,7 @@ func printDisplayList() {
             print("  edid \(link.edidHex)")
         }
         if let reading = bus.readBrightness(display.id) {
-            print("  brightness \(reading.current)/\(reading.maximum)")
+            print("  brightness \(reading.current)/\(reading.maximum)\(display.isHDR ? " locked by HDR" : "")")
         } else {
             print("  brightness unavailable")
         }

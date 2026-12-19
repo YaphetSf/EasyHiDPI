@@ -377,7 +377,7 @@ private struct DisplayControls: View {
                 }
             }
             if store.brightnessDisplays.contains(display.id) {
-                BrightnessBar(reading: store.readings[display.id]) { value in
+                BrightnessBar(reading: store.readings[display.id], isLocked: display.isHDR) { value in
                     store.setBrightness(value, of: display.id)
                 }
             }
@@ -512,7 +512,16 @@ private struct OverrideMenu: View {
 
 private struct BrightnessBar: View {
     let reading: DDCReading?
+    let isLocked: Bool
     let onChange: (Int) -> Void
+
+    private var isAdjustable: Bool {
+        reading != nil && !isLocked
+    }
+
+    private var value: String {
+        isLocked ? "HDR" : reading.map { "\($0.current)" } ?? ""
+    }
 
     private var fraction: Double {
         guard let reading else { return 0 }
@@ -530,7 +539,7 @@ private struct BrightnessBar: View {
                     Image(systemName: "sun.max.fill")
                         .font(.system(size: 10))
                     Spacer()
-                    Text(reading.map { "\($0.current)" } ?? "")
+                    Text(value)
                         .font(.system(size: 11))
                         .monospacedDigit()
                 }
@@ -548,13 +557,13 @@ private struct BrightnessBar: View {
             )
         }
         .frame(height: 26)
-        .opacity(reading == nil ? 0.4 : 1)
-        .allowsHitTesting(reading != nil)
+        .opacity(isAdjustable ? 1 : 0.4)
+        .allowsHitTesting(isAdjustable)
         .accessibilityElement()
         .accessibilityLabel("Brightness")
-        .accessibilityValue(reading.map { "\($0.current)" } ?? "")
+        .accessibilityValue(value)
         .accessibilityAdjustableAction { direction in
-            guard let reading else { return }
+            guard let reading, !isLocked else { return }
             let step = max(reading.maximum / 10, 1)
             switch direction {
             case .increment: onChange(min(reading.current + step, reading.maximum))

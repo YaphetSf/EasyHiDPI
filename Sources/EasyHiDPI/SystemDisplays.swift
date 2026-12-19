@@ -20,6 +20,9 @@ struct PhysicalDisplay: Identifiable {
     let overrideSizes: [DisplaySize]
     let hasOverride: Bool
     let wallpaper: WallpaperKey?
+    /// macOS is driving the display in HDR. A real VG27A then holds its backlight at 100/100 and takes
+    /// no brightness writes, so the panel locks the brightness bar.
+    let isHDR: Bool
 
     var edidIdentity: EDIDIdentity { EDIDIdentity(display: identity, serial: serial) }
 }
@@ -82,6 +85,7 @@ enum SystemDisplays {
         let rotation = Int(CGDisplayRotation(id))
         let overrideFile = try? OverrideInstaller.load(identity)
         let overrideSizes = (overrideFile ?? nil)?.sizes.map { $0.oriented(rotationDegrees: rotation) } ?? []
+        let screen = Self.screen(of: id)
         return PhysicalDisplay(
             id: id,
             name: name(of: id) ?? identity.label,
@@ -96,9 +100,10 @@ enum SystemDisplays {
             rawModes: Dictionary(modes.map { ($0.ioDisplayModeID, $0) }, uniquingKeysWith: { first, _ in first }),
             overrideSizes: overrideSizes,
             hasOverride: FileManager.default.fileExists(atPath: OverrideLocation.file(for: identity)),
-            wallpaper: screen(of: id)
+            wallpaper: screen
                 .flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
-                .map { Wallpaper.key(for: $0) }
+                .map { Wallpaper.key(for: $0) },
+            isHDR: (screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1
         )
     }
 
