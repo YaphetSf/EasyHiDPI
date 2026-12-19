@@ -369,6 +369,9 @@ private struct DisplayControls: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
+                if display.canSwitchHDR {
+                    HDRSwitch(store: store, display: display)
+                }
                 if display.canRotate {
                     RotationMenu(store: store, display: display)
                 }
@@ -377,7 +380,7 @@ private struct DisplayControls: View {
                 }
             }
             if store.brightnessDisplays.contains(display.id) {
-                BrightnessBar(reading: store.readings[display.id], isLocked: display.isHDR) { value in
+                BrightnessBar(reading: store.readings[display.id], isLocked: store.isHDR(display)) { value in
                     store.setBrightness(value, of: display.id)
                 }
             }
@@ -456,6 +459,21 @@ private struct ModePicker: View {
     }
 }
 
+private struct HDRSwitch: View {
+    let store: DisplayStore
+    let display: PhysicalDisplay
+
+    var body: some View {
+        let isOn = store.isHDR(display)
+        Button("HDR") { store.switchHDR(display, to: !isOn) }
+            .buttonStyle(.plain)
+            .font(.system(size: 11))
+            .foregroundStyle(isOn ? .primary : .secondary)
+            .accessibilityValue(isOn ? "On" : "Off")
+            .accessibilityAddTraits(.isToggle)
+    }
+}
+
 private struct RotationMenu: View {
     let store: DisplayStore
     let display: PhysicalDisplay
@@ -520,7 +538,7 @@ private struct BrightnessBar: View {
     }
 
     private var value: String {
-        isLocked ? "HDR" : reading.map { "\($0.current)" } ?? ""
+        isLocked ? "" : reading.map { "\($0.current)" } ?? ""
     }
 
     private var fraction: Double {

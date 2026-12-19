@@ -14,6 +14,7 @@ final class DisplayStore {
     private var switchingTo: [CGDirectDisplayID: DisplayModeInfo] = [:]
     private var movingTo: [CGDirectDisplayID: CGPoint] = [:]
     private var rotatingTo: [CGDirectDisplayID: Int] = [:]
+    private var switchingHDRTo: [CGDirectDisplayID: Bool] = [:]
     private var wallpapers: [WallpaperKey: CGImage] = [:]
     @ObservationIgnored private var requestedWallpapers = Set<WallpaperKey>()
 
@@ -36,6 +37,7 @@ final class DisplayStore {
     func refresh() {
         displays = SystemDisplays.all()
         rotatingTo = rotatingTo.filter { id, target in displays.first { $0.id == id }?.rotation != target }
+        switchingHDRTo = switchingHDRTo.filter { id, target in displays.first { $0.id == id }?.isHDR != target }
         if !displays.contains(where: { $0.id == selectedID }) {
             selectedID = displays.first(where: \.isMain)?.id ?? displays.first?.id
             isAddingSize = false
@@ -184,6 +186,31 @@ final class DisplayStore {
 
     private func swapsAxes(_ display: PhysicalDisplay) -> Bool {
         DisplayRotation.swapsAxes(from: display.rotation, to: activeRotation(of: display))
+    }
+
+    // MARK: HDR
+
+    func isHDR(_ display: PhysicalDisplay) -> Bool {
+        switchingHDRTo[display.id] ?? display.isHDR
+    }
+
+    /// The label turns first; the display blanks while it switches. The switch stays pending until a
+    /// refresh sees it, and fails only if none has after a few seconds. A display reports a different
+    /// brightness in each range (a real VG27A reads 100 in HDR) and its DDC may not answer mid-switch,
+    /// so brightness is read again once the switch has settled.
+    func switchHDR(_ display: PhysicalDisplay, to isOn: Bool) {
+        guard display.canSwitchHDR, isOn != isHDR(display) else { return }
+        switchingHDRTo[display.id] = isOn
+        DispatchQueue.main.async {
+            MonitorPanel.switchHDR(display.id, to: isOn)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
+            refresh()
+            readAllBrightness()
+            guard switchingHDRTo[display.id] == isOn else { return }
+            switchingHDRTo[display.id] = nil
+            errorMessage = "Could not turn HDR \(isOn ? "on" : "off") on \(display.name)."
+        }
     }
 
     // MARK: Brightness
